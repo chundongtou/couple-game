@@ -117,5 +117,89 @@
       segs[i].style.transform = "translate(-50%,-50%) rotate(" + a + "deg) translateY(" + (-R) + "px) rotate(" + (flip ? 90 : -90) + "deg)";
     }
   };
-  window.__mgPolish = { enhance: enhance };
+
+  /* ---------------- 教程视频（V9.18） ---------------- */
+  var TUT = [
+    { src: 'assets/tutorial/t1.mp4', cap: '两个人，一台手机' },
+    { src: 'assets/tutorial/t2.mp4', cap: '掷出点数，飞机起飞' },
+    { src: 'assets/tutorial/t3.mp4', cap: '落在内容格，翻一张卡' },
+    { src: 'assets/tutorial/t4.mp4', cap: '谁先到家，今晚就收尾' }
+  ];
+  var tutRoot = null;
+
+  function closeTutorial() {
+    if (!tutRoot) return;
+    var v = tutRoot.querySelector('video');
+    try { if (v) v.pause(); } catch (e) {}
+    tutRoot.style.opacity = '0';
+    var el = tutRoot;
+    tutRoot = null;
+    setTimeout(function () { el.remove(); }, 250);
+  }
+
+  function openTutorial() {
+    if (tutRoot) return;
+    var host = document.createElement('div');
+    host.setAttribute('data-test', 'tutorial');
+    host.style.cssText = 'position:fixed;inset:0;z-index:90;background:#06050b;display:flex;align-items:center;justify-content:center;opacity:1;transition:opacity .25s';
+    host.innerHTML =
+      '<video playsinline webkit-playsinline muted preload="auto" style="width:100%;height:100%;object-fit:cover"></video>' +
+      '<div data-cap style="position:absolute;left:0;right:0;bottom:calc(9% + env(safe-area-inset-bottom,0px));text-align:center;' +
+        'font:600 clamp(18px,5vw,24px)/1.5 inherit;color:#FBF3E7;text-shadow:0 4px 20px rgba(0,0,0,.8);padding:0 24px"></div>' +
+      '<button data-skip type="button" style="position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:14px;' +
+        'min-height:34px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,226,196,.3);background:rgba(12,9,20,.62);' +
+        'color:#F3E7D2;font:600 12.5px/1 inherit">跳过</button>' +
+      '<div data-idx style="position:absolute;left:16px;bottom:calc(20px + env(safe-area-inset-bottom,0px));' +
+        'font:600 11px/1 inherit;letter-spacing:.2em;color:rgba(243,231,210,.55)"></div>';
+    document.body.appendChild(host);
+    tutRoot = host;
+
+    var video = host.querySelector('video');
+    var cap = host.querySelector('[data-cap]');
+    var idxEl = host.querySelector('[data-idx]');
+    var i = 0;
+
+    function playAt(k) {
+      if (!tutRoot) return;
+      i = k;
+      var item = TUT[i];
+      cap.textContent = item.cap;
+      idxEl.textContent = (i + 1) + ' / ' + TUT.length;
+      video.src = item.src;
+      var p = video.play();
+      if (p && p.catch) p.catch(function () {});
+    }
+
+    video.addEventListener('ended', function () {
+      if (i + 1 < TUT.length) playAt(i + 1);
+      else closeTutorial();
+    });
+    video.addEventListener('error', function () {
+      if (i + 1 < TUT.length) playAt(i + 1);
+      else closeTutorial();
+    });
+    host.querySelector('[data-skip]').addEventListener('click', closeTutorial);
+    playAt(0);
+  }
+
+  window.__tutorial = { open: openTutorial, close: closeTutorial };
+
+  /* 门厅加一个「怎么玩」入口（不动首屏字节） */
+  function addEntry() {
+    if (document.querySelector('[data-test="tutorial-entry"]')) return;
+    var host = document.querySelector('[data-screen="foyer"]') || document.body;
+    var bar = host.querySelector('.lbtn-row, .boot-actions, .lbtn') || host;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'lbtn';
+    btn.setAttribute('data-test', 'tutorial-entry');
+    btn.textContent = '怎么玩';
+    btn.style.cssText = 'margin-top:10px';
+    btn.addEventListener('click', openTutorial);
+    (bar.parentElement || host).appendChild(btn);
+  }
+  setInterval(addEntry, 1200);
+  if (/[?&]tutorial=1/.test(location.search)) setTimeout(openTutorial, 500);
+
+  window.__mgPolish = { enhance: enhance, tutorial: openTutorial };
 })();
