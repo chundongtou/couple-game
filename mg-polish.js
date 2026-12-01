@@ -204,10 +204,15 @@
 
   /* ---------------- 题卡内容视频（V9.19） ---------------- */
   var CARD_CLIPS = [
-    { re: /(亲|吻|嘴|舌)/, src: 'assets/tutorial/t4.mp4' },
-    { re: /(骰|转盘|抽|运气)/, src: 'assets/tutorial/t2.mp4' },
-    { re: /(飞|跑道|降落|航|格子)/, src: 'assets/tutorial/t3.mp4' },
-    { re: /.*/, src: 'assets/tutorial/t1.mp4' }
+    { re: /(蒙|眼罩|眼|绑|束缚|遮)/, src: 'assets/cards/blindfold.mp4' },
+    { re: /(浴|澡|水|湿|淋|泡)/, src: 'assets/cards/bath.mp4' },
+    { re: /(床|被子|躺|睡|枕|趴)/, src: 'assets/cards/linen.mp4' },
+    { re: /(礼物|圣诞|惊喜|送|包装)/, src: 'assets/cards/gift.mp4' },
+    { re: /(酒|喝|杯|醉)/, src: 'assets/cards/wine.mp4' },
+    { re: /(旅行|旅游|酒店|异地|度假|地方)/, src: 'assets/cards/train.mp4' },
+    { re: /(窗|夜|雨|城市|外面)/, src: 'assets/cards/window.mp4' },
+    { re: /(亲|吻|嘴|舌|舔|吮|耳|说|叫|声|喘)/, src: 'assets/cards/whisper.mp4' },
+    { re: /.*/, src: 'assets/cards/candle.mp4' }
   ];
 
   function pickClip(text) {

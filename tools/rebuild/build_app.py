@@ -78,6 +78,7 @@ BOARD3D_URL_VAR = "__BOARD3D_URL"        # index 内联：window.__BOARD3D_URL =
 BOARD3D_GZIP_TARGET = 180 * 1024
 
 # V9 音频：源 assets/audio/*.wav（V9.1：17 个）→ 产物 assets/audio/（同名）；core/audio.js 拆成独立 defer chunk。
+CARDS_VIDEO_SRC = APP / "assets" / "cards"    # V9.19：题卡场景视频（按关键词映射）
 TUTORIAL_SRC = APP / "assets" / "tutorial"   # V9.18：教程视频（AI 生成）
 TUTORIAL_REL = "assets/tutorial"
 AUDIO_SRC = APP / "assets" / "audio"
@@ -759,6 +760,14 @@ def build(out, release, board, strict, split_screens=False,
         for f in sorted(TUTORIAL_SRC.iterdir()):
             if f.is_file():
                 shutil.copy2(f, dst_tut / f.name)
+
+    # V9.19: card scene clips
+    if CARDS_VIDEO_SRC.is_dir():
+        dst_cards = out / "assets" / "cards"
+        dst_cards.mkdir(parents=True, exist_ok=True)
+        for f in sorted(CARDS_VIDEO_SRC.iterdir()):
+            if f.is_file():
+                shutil.copy2(f, dst_cards / f.name)
 
     # 静态资源：manifest / icons（--release 写仓库根时源与目标是同一文件，跳过复制）
     assets = []
