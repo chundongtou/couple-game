@@ -201,5 +201,58 @@
   setInterval(addEntry, 1200);
   if (/[?&]tutorial=1/.test(location.search)) setTimeout(openTutorial, 500);
 
-  window.__mgPolish = { enhance: enhance, tutorial: openTutorial };
+
+  /* ---------------- 题卡内容视频（V9.19） ---------------- */
+  var CARD_CLIPS = [
+    { re: /(亲|吻|嘴|舌)/, src: 'assets/tutorial/t4.mp4' },
+    { re: /(骰|转盘|抽|运气)/, src: 'assets/tutorial/t2.mp4' },
+    { re: /(飞|跑道|降落|航|格子)/, src: 'assets/tutorial/t3.mp4' },
+    { re: /.*/, src: 'assets/tutorial/t1.mp4' }
+  ];
+
+  function pickClip(text) {
+    for (var i = 0; i < CARD_CLIPS.length; i++) {
+      if (CARD_CLIPS[i].re.test(text)) return CARD_CLIPS[i].src;
+    }
+    return CARD_CLIPS[CARD_CLIPS.length - 1].src;
+  }
+
+  function attachCardVideo(dock) {
+    if (!dock || dock.getAttribute('data-video') === '1') return;
+    var textEl = dock.querySelector('[data-test="prompt-text"]') || dock.querySelector('.pc-text');
+    if (!textEl) return;
+    var text = textEl.textContent || '';
+    if (!text.trim()) return;
+    dock.setAttribute('data-video', '1');
+
+    var wrap = document.createElement('div');
+    wrap.setAttribute('data-test', 'prompt-video');
+    wrap.style.cssText = 'margin-top:12px;border-radius:10px;overflow:hidden;background:#000;' +
+      'box-shadow:0 8px 24px rgba(40,20,10,.25);aspect-ratio:16/9';
+    var v = document.createElement('video');
+    v.src = pickClip(text);
+    v.muted = true;
+    v.loop = true;
+    v.playsInline = true;
+    v.setAttribute('playsinline', '');
+    v.setAttribute('webkit-playsinline', '');
+    v.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block';
+    wrap.appendChild(v);
+    var anchor = dock.querySelector('.pc-attrib') || textEl;
+    if (anchor.parentNode) anchor.parentNode.insertBefore(wrap, anchor.nextSibling);
+    var pr = v.play();
+    if (pr && pr.catch) pr.catch(function () {});
+  }
+
+  function scanCards() {
+    var docks = document.querySelectorAll('.pc-dock');
+    for (var i = 0; i < docks.length; i++) attachCardVideo(docks[i]);
+  }
+  if (window.MutationObserver) {
+    var mo = new MutationObserver(function () { scanCards(); });
+    mo.observe(document.body, { childList: true, subtree: true });
+  }
+  setInterval(scanCards, 800);
+
+  window.__mgPolish = { enhance: enhance, tutorial: openTutorial, cardVideo: scanCards };
 })();
