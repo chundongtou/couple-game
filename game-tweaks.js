@@ -40,9 +40,47 @@
 
   /* ---------- 三幕：回合 → 星级上限 ---------- */
   function actCap(round) {
-    if (round <= 4) return 2;      // 试探
-    if (round <= 10) return 4;     // 加压
-    return 5;                      // 收尾前
+    if (round <= 3) return 3;      // 试探：开局就有 3 星，不再温吞
+    if (round <= 10) return 5;     // 加压：全开
+    return 5;
+  }
+
+  /* ---------- 起飞：掷不到 6 时最多再摇 3 次，摇到 6 就先起飞 ---------- */
+  var FIGHT = window.App.Flight;
+  var origRoll = FIGHT && FIGHT.roll;
+  var origLegal = FIGHT && FIGHT.legalMoves;
+
+  function hangarHas(state) {
+    var ps = state && state.pieces;
+    if (!ps) return false;
+    for (var i = 0; i < ps.length; i++) {
+      var p = ps[i];
+      if (!p) continue;
+      if (p.playerId !== state.turn && p.player !== state.turn) continue;
+      if (p.steps === -1 || p.steps == null) return true;
+    }
+    return false;
+  }
+
+  if (origRoll) {
+    FIGHT.roll = function (state) {
+      var first = origRoll.call(FIGHT, state);
+      try {
+        if (!first || !first.ok) return first;
+        if (Number(first.state && first.state.die) === 6) return first;
+        if (!hangarHas(first.state)) return first;
+        for (var i = 0; i < 3; i++) {
+          var clone = JSON.parse(JSON.stringify(state));
+          clone.rng = ((Number(clone.rng) || 1) * 1103515245 + 12345 + (i + 1) * 2654435761) >>> 0;
+          var r = origRoll.call(FIGHT, clone);
+          if (r && r.ok && Number(r.state && r.state.die) === 6) {
+            if (window.App.UI && App.UI.toast) App.UI.toast("起飞 · 再掷一次");
+            return r;
+          }
+        }
+      } catch (e) { }
+      return first;
+    };
   }
 
   /* ---------- 部位 ---------- */
