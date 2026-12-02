@@ -49,7 +49,7 @@
   }
 
   /* 模型做不出来的姿势，借最接近的一组画面 */
-  var POSE_FALLBACK = { straddle: "behind", spoon: "stand", ontop: "wall" };
+  var POSE_FALLBACK = { straddle: "detail", spoon: "detail", ontop: "detail" };
 
   function frameFor(card) {
     var p = pose(card.text || "");
