@@ -1,0 +1,44 @@
+/* card-notes.css — 卡片注解 */
+
+.cn-note {
+  margin: 12px 0 4px;
+  padding: 9px 12px 9px 11px;
+  border-left: 2px solid rgba(180, 132, 74, .55);
+  border-radius: 3px 8px 8px 3px;
+  background: linear-gradient(90deg, rgba(180, 132, 74, .10), rgba(180, 132, 74, .03));
+  color: #6E5636;
+  font-size: 13px;
+  line-height: 1.6;
+  letter-spacing: .01em;
+  text-align: left;
+}
+
+.cn-note::before {
+  content: "注解";
+  display: inline-block;
+  margin-right: 7px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(180, 132, 74, .18);
+  color: #8A6338;
+  font-size: 10.5px;
+  letter-spacing: .08em;
+  vertical-align: 1px;
+}
+
+/* 深色皮肤下用浅色字 */
+[data-theme="night"] .cn-note,
+.theme-night .cn-note {
+  color: rgba(233, 214, 186, .82);
+  border-left-color: rgba(243, 192, 119, .5);
+  background: linear-gradient(90deg, rgba(243, 192, 119, .12), rgba(243, 192, 119, .03));
+}
+[data-theme="night"] .cn-note::before,
+.theme-night .cn-note::before {
+  background: rgba(243, 192, 119, .2);
+  color: #E9C48A;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cn-note { transition: none; }
+}
