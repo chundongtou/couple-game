@@ -168,6 +168,40 @@
     return keep;
   }
 
+  /* ---------- ⑥ 拉长一局：4 架飞机 + 更多卡 ---------- */
+  var origNew = FD.newGame
+    ? FD.newGame
+    : (window.App.Flight ? window.App.Flight.newGame : null);
+
+  if (window.App.Flight && origNew) {
+    var F2 = window.App.Flight;
+    var QUICK = { cards: 10, heat: 70 };
+    var LONG = { cards: 16, heat: 110 };
+    F2.newGame = function (opts) {
+      var o = Object.assign({}, opts || {});
+      var plan = (o.mode === "quick") ? QUICK : LONG;
+      o.mode = "long";              // 校验要求：4 架必须配 long
+      o.planeCount = 4;
+      o.targetCards = plan.cards;
+      o.targetHeat = plan.heat;
+      return origNew.call(F2, o);
+    };
+  }
+
+  /* 开局页文案跟着改，别让"2 架飞机"骗人 */
+  /* 只改叶子节点，绝不覆盖有子元素的容器（上一版把整页拍平了） */
+  function fixSetupCopy() {
+    var nodes = document.querySelectorAll("p, span, small, em, b");
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (el.childElementCount !== 0) continue;
+      var t = el.textContent || "";
+      if (t.length > 120) continue;
+      if (t.indexOf("2 架飞机") >= 0) el.textContent = t.replace(/2 架飞机/g, "4 架飞机");
+      else if (t.indexOf("每人 2 架") >= 0) el.textContent = t.replace(/每人 2 架/g, "每人 4 架");
+    }
+  }
+  setInterval(fixSetupCopy, 1200);
   /* ---------- ⑤ 放过 → 记债 ---------- */
   document.addEventListener("click", function (e) {
     var t = e.target;
