@@ -48,9 +48,13 @@
     });
   }
 
+  /* 模型做不出来的姿势，借最接近的一组画面 */
+  var POSE_FALLBACK = { straddle: "behind", spoon: "stand", ontop: "wall" };
+
   function frameFor(card) {
     var p = pose(card.text || "");
     var n = (CFG.frames || {})[p] | 0;
+    if (!n) { var alt = POSE_FALLBACK[p]; if (alt) { p = alt; n = (CFG.frames || {})[p] | 0; } }
     if (!n) return Promise.resolve(null);
     var idx = (parseInt(hash(keyOf(card)), 36) % n) + 1;
     return imgOk(clipBase() + p + "-" + idx + ".jpg").then(function (u) {
