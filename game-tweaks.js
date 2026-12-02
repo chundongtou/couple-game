@@ -197,7 +197,8 @@
       if (el.childElementCount !== 0) continue;
       var t = el.textContent || "";
       if (t.length > 120) continue;
-      if (t.indexOf("2 架飞机") >= 0) el.textContent = t.replace(/2 架飞机/g, "4 架飞机");
+      if (t.indexOf("快局 2 架") >= 0) el.textContent = t.replace("快局 2 架、长夜 4 架", "两边各 4 架");
+      else if (t.indexOf("2 架飞机") >= 0) el.textContent = t.replace(/2 架飞机/g, "4 架飞机");
       else if (t.indexOf("每人 2 架") >= 0) el.textContent = t.replace(/每人 2 架/g, "每人 4 架");
     }
   }
