@@ -62,8 +62,11 @@
     return false;
   }
 
+  var TWSTAT = { rolls: 0, boosted: 0 };
+  window.__twStats = TWSTAT;
   if (origRoll) {
     FIGHT.roll = function (state) {
+      TWSTAT.rolls++;
       var first = origRoll.call(FIGHT, state);
       try {
         if (!first || !first.ok) return first;
@@ -74,6 +77,7 @@
           clone.rng = ((Number(clone.rng) || 1) * 1103515245 + 12345 + (i + 1) * 2654435761) >>> 0;
           var r = origRoll.call(FIGHT, clone);
           if (r && r.ok && Number(r.state && r.state.die) === 6) {
+            TWSTAT.boosted++;
             if (window.App.UI && App.UI.toast) App.UI.toast("起飞 · 再掷一次");
             return r;
           }
