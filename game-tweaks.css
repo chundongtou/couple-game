@@ -1,0 +1,48 @@
+/* game-tweaks.css — 排版与氛围（⑩⑪），只覆盖卡片与状态条 */
+
+/* ⑩ 卡片正文：首句放大，读起来一眼抓重点 */
+.cs-text,
+.pc-text {
+  font-size: clamp(18px, 4.8vw, 22px);
+  line-height: 1.55;
+  letter-spacing: .01em;
+}
+[data-tw-act="1"] .cs-card,
+[data-tw-act="1"] .pc-card { --tw-tint: rgba(120, 150, 200, .10); }
+[data-tw-act="2"] .cs-card,
+[data-tw-act="2"] .pc-card { --tw-tint: rgba(243, 192, 119, .10); }
+[data-tw-act="3"] .cs-card,
+[data-tw-act="3"] .pc-card { --tw-tint: rgba(233, 136, 122, .12); }
+
+/* ⑪ 心动值越高，卡片边缘越暖 */
+.cs-card,
+.pc-card {
+  position: relative;
+}
+.cs-card::after,
+.pc-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(120% 90% at 50% 0%, var(--tw-tint, transparent), transparent 62%);
+  mix-blend-mode: multiply;
+  opacity: calc(0.25 + var(--tw-heat, 0) / 140);
+}
+
+/* 卡片里的媒体位：跟 heat 一起偏暖 */
+.cv-block {
+  transition: filter .6s ease-out, box-shadow .6s ease-out;
+  filter: saturate(calc(1 + var(--tw-heat, 0) / 200));
+  box-shadow: 0 calc(var(--tw-heat, 0) * -0.12px) calc(var(--tw-heat, 0) * 0.5px) rgba(233, 136, 122, calc(var(--tw-heat, 0) / 900));
+}
+
+/* 尊重系统的减少动效设置 */
+@media (prefers-reduced-motion: reduce) {
+  .cv-block img,
+  .cv-block video {
+    animation: none !important;
+    transform: none !important;
+  }
+}

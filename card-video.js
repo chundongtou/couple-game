@@ -64,20 +64,43 @@
   }
 
   /* ---------- 卡片 → 动作 → 片段名 ---------- */
-  var RULES = [
-    [/跪|趴|伏/, "kneel"],
-    [/墙|抵|按在墙/, "wall"],
-    [/后|背|顶/, "behind"],
-    [/骑|跨|坐上去/, "straddle"],
-    [/侧|贴|抱|搂|依偎/, "spoon"],
-    [/压|身下|上面/, "ontop"],
-    [/站/, "stand"],
-    [/坐|面对面/, "face"]
+  /* 部位 → 候选画面组（按帧数加权，保证分布均匀） */
+  var ZONES = [
+    [/下面|私处|里面|进入|插入|顶|骑|坐上去|后入|磨蹭|夹住|硬|湿/, "genital"],
+    [/含|舔|吞|深喉|嘴|唇|舌|吮|吻|亲/, "mouth"],
+    [/胸|乳|奶/, "chest"],
+    [/臀|腰|大腿|内侧|胯|腿|膝/, "waist"],
+    [/后颈|颈|脖|锁骨/, "neck"],
+    [/背|肩|脊/, "back"],
+    [/指尖|手背|手腕|手心|手指|掌|指/, "hands"],
+    [/抱|搂|靠|贴|枕|依偎|怀里/, "contact"],
+    [/耳|鬓/, "ear"]
   ];
+  var CANDIDATES = {
+    genital: [["detail", 32], ["behind", 30]],
+    mouth: [["kneel", 30], ["face", 45]],
+    chest: [["face", 45], ["stand", 45]],
+    waist: [["behind", 30], ["stand", 45]],
+    neck: [["behind", 30], ["face", 45]],
+    back: [["behind", 30], ["detail", 32]],
+    hands: [["detail", 32], ["kneel", 30]],
+    contact: [["stand", 45], ["face", 45]],
+    ear: [["face", 45], ["kneel", 30]],
+    body: [["face", 45], ["stand", 45], ["detail", 32], ["behind", 30], ["kneel", 30]]
+  };
+
+  function zoneOf(text) {
+    for (var i = 0; i < ZONES.length; i++) if (ZONES[i][0].test(text)) return ZONES[i][1];
+    return "body";
+  }
 
   function pose(text) {
-    for (var i = 0; i < RULES.length; i++) if (RULES[i][0].test(text)) return RULES[i][1];
-    return "face";
+    var list = CANDIDATES[zoneOf(text)] || CANDIDATES.body;
+    var total = 0, i;
+    for (i = 0; i < list.length; i++) total += list[i][1];
+    var r = parseInt(hash(text), 36) % total;
+    for (i = 0; i < list.length; i++) { if (r < list[i][1]) return list[i][0]; r -= list[i][1]; }
+    return list[0][0];
   }
 
   function hash(s) {

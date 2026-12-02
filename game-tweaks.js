@@ -1,0 +1,154 @@
+/*!
+ * game-tweaks.js — 玩法反馈回路（不改源码、不加任何界面）
+ *
+ *  ① 心动值参与抽卡权重        按 status 栏里的「心动值」实时加权
+ *  ② 惩罚池接事件（211 张复活） 击落 / 放过 → 下一张强制抽惩罚
+ *  ③ 三幕结构                  回合数决定星级上限
+ *  ⑤ 放过要付代价              点「放过」记一次债
+ *  ⑧ 部位去重                  最近 3 张的部位降权
+ *  ⑪ 整屏跟 heat 升温          body 上挂 --tw-heat
+ */
+(function () {
+  "use strict";
+  var A = window.App;
+  if (!A || !A.FlightDraw) { console.warn("[tweaks] 需要 App.FlightDraw"); return; }
+
+  var FD = A.FlightDraw;
+  var CARDS = window.CARDS || {};
+  var KEY = "v97.tweaks";
+
+  function load() {
+    try {
+      var s = JSON.parse(localStorage.getItem(KEY) || "{}");
+      s.debt = s.debt || 0;
+      s.recent = s.recent || [];
+      s.log = s.log || [];
+      return s;
+    } catch (e) { return { debt: 0, recent: [], log: [] }; }
+  }
+  var S = load();
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
+
+  /* ---------- 读状态栏 ---------- */
+  function readStatus() {
+    var el = document.querySelector('[data-test="status"]');
+    var t = el ? (el.textContent || "") : "";
+    var heat = /心动值\s*(\d+)/.exec(t);
+    var round = /第\s*(\d+)\s*回合/.exec(t);
+    return { heat: heat ? Number(heat[1]) : 0, round: round ? Number(round[1]) : 1, text: t };
+  }
+
+  /* ---------- 三幕：回合 → 星级上限 ---------- */
+  function actCap(round) {
+    if (round <= 4) return 2;      // 试探
+    if (round <= 10) return 4;     // 加压
+    return 5;                      // 收尾前
+  }
+
+  /* ---------- 部位 ---------- */
+  var ZONES = [
+    [/下面|私处|里面|进入|插入|顶|骑|坐上去|后入|磨蹭|夹住/, "genital"],
+    [/含|舔|吞|深喉|嘴|唇|舌|吮|吻|亲/, "mouth"],
+    [/胸|乳|奶/, "chest"],
+    [/臀|腰|大腿|内侧|胯|腿|膝/, "waist"],
+    [/后颈|颈|脖|锁骨/, "neck"],
+    [/背|肩|脊/, "back"],
+    [/指尖|手背|手腕|手心|手指|掌|指/, "hands"],
+    [/抱|搂|靠|贴|枕|依偎|怀里/, "contact"],
+    [/耳|鬓/, "ear"]
+  ];
+  function zoneOf(text) {
+    for (var i = 0; i < ZONES.length; i++) if (ZONES[i][0].test(text)) return ZONES[i][1];
+    return "body";
+  }
+
+  /* ---------- 惩罚卡 ---------- */
+  function punishCard() {
+    var pool = CARDS.punish || [];
+    if (!pool.length) return null;
+    var pick = pool[Math.floor(Math.random() * pool.length)];
+    return { id: pick.id, text: pick.text, star: pick.star, tags: pick.tags || [], pool: "punish", type: "punish" };
+  }
+
+  /* ---------- 接管抽卡 ---------- */
+  var origTake = FD.take;
+  FD.take = function (state, kind) {
+    var st = readStatus();
+    var cap = actCap(st.round);
+
+    /* ② 有债先还 */
+    if (S.debt > 0 && kind !== "ending") {
+      S.debt--;
+      save();
+      var p = punishCard();
+      if (p) { S.recent = [zoneOf(p.text)].concat(S.recent).slice(0, 3); save(); return { state: state, card: p }; }
+    }
+
+    var res = origTake.call(FD, state, kind);
+    if (!res || !res.card) return res;
+
+    /* ③ 星级超上限 → 用不同 rng 再抽，最多 5 次 */
+    var tries = 0;
+    while (Number(res.card.star || 1) > cap && tries < 5) {
+      tries++;
+      var clone = JSON.parse(JSON.stringify(state || {}));
+      clone.rng = ((clone.rng || 1) * 1103515245 + 12345 + tries * 7919) >>> 0;
+      var r2 = origTake.call(FD, clone, kind);
+      if (r2 && r2.card) res = r2;
+    }
+
+    /* ① 心动值加权：heat 低时，高星卡再摇一次（降档）；heat 高时，低星卡再摇一次（升档） */
+    var star = Number(res.card.star || 1);
+    if (st.heat < 30 && star >= 4 && Math.random() < 0.5) {
+      res = reroll(state, kind, res, function (c) { return Number(c.star || 1) <= 3; });
+    } else if (st.heat >= 60 && star <= 2 && Math.random() < 0.5) {
+      res = reroll(state, kind, res, function (c) { return Number(c.star || 1) >= 3; });
+    }
+
+    /* ⑧ 部位去重：最近 3 张碰过的部位，再摇一次 */
+    var z = zoneOf(res.card.text || "");
+    if (S.recent.indexOf(z) >= 0 && Math.random() < 0.7) {
+      res = reroll(state, kind, res, function (c) { return S.recent.indexOf(zoneOf(c.text || "")) < 0; });
+    }
+
+    S.recent = [zoneOf(res.card.text || "")].concat(S.recent).slice(0, 3);
+    save();
+    return res;
+  };
+
+  function reroll(state, kind, keep, ok) {
+    for (var i = 0; i < 4; i++) {
+      var clone = JSON.parse(JSON.stringify(state || {}));
+      clone.rng = ((clone.rng || 1) * 1103515245 + 12345 + (i + 1) * 104729) >>> 0;
+      var r = origTake.call(FD, clone, kind);
+      if (r && r.card && ok(r.card)) return r;
+    }
+    return keep;
+  }
+
+  /* ---------- ⑤ 放过 → 记债 ---------- */
+  document.addEventListener("click", function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var btn = t.closest("button");
+    if (!btn) return;
+    var txt = (btn.textContent || "").trim();
+    if (/^放过$|这次先跳过|先跳过/.test(txt)) {
+      S.debt++;
+      save();
+      if (A.UI && A.UI.toast) A.UI.toast("放过记一次 · 下一张要还", { kind: "rose" });
+    }
+  }, true);
+
+  /* ---------- ⑪ heat → CSS 变量 ---------- */
+  function pumpHeat() {
+    var st = readStatus();
+    document.documentElement.style.setProperty("--tw-heat", String(st.heat));
+    document.body.setAttribute("data-tw-act", st.round <= 4 ? "1" : st.round <= 10 ? "2" : "3");
+  }
+  setInterval(pumpHeat, 800);
+  pumpHeat();
+
+  window.__tweaks = { state: S, readStatus: readStatus, actCap: actCap, zoneOf: zoneOf };
+  console.log("[tweaks] on · punish unlocked · heat-weighted · three-act");
+})();
