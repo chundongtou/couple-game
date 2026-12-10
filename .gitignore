@@ -1,6 +1,7 @@
 # 构建产物 / 测试产物
 dist/
 reports/
+build/
 __pycache__/
 *.pyc
 tools/_pwtest.py
