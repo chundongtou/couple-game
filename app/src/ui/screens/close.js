@@ -28,7 +28,7 @@
           '<p class="kicker">' + U.escape(mem.clock || "") + " · " + U.escape(mem.intensityName || "") + "</p>" +
           '<h1 class="title-xl mt-12" data-test="memory-title">' + U.escape(mem.title) + "</h1>" +
           '<p class="muted mt-12" data-test="memory-line">' + U.escape(mem.line) + "</p>" +
-          '<div class="glass pad-16 mt-16"><div class="tiny dim">温度 ' + (mem.heat || 0) + " · " + U.escape(App.Balance.stageLabel(mem.heat || 0)) + "</div>" +
+          '<div class="glass pad-16 mt-16"><div class="tiny dim">温度 <b data-heat-num>' + (mem.heat || 0) + "</b> · " + U.escape(App.Balance.stageLabel(mem.heat || 0)) + "</div>" +
             '<div class="mt-8">' + rooms + "</div></div>" +
           (moments ? '<div class="mt-16">' + moments + "</div>" : "") +
           '<div class="actions mt-20">' +
@@ -44,6 +44,7 @@
         } else if (act === "nights") App.Router.go("nights");
         else App.Router.reset("boot");
       });
+      try{var hn=root.querySelector("[data-heat-num]");if(hn&&App.Motion&&App.Motion.count)App.Motion.count(hn,mem.heat||0,{from:0,dur:720})}catch(e){}
     }
   };
 })();

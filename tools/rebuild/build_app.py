@@ -711,21 +711,29 @@ def build(out, release, board, strict, split_screens=False,
     else:
         print("[WARN] 题库为空，首屏将走 FlightDraw 内置 FALLBACK_CARDS", file=sys.stderr)
 
-    # 内容包运行时（cg-pack/1）：不进首屏预算，空闲期懒加载（与 3D chunk 同策略）
+    # 懒加载层（packs + mg-polish）：合并成单个 idle 回调，不进首屏预算
     packs_name = ""
-    packs_tag = ""
+    packs_text = ""
+    lazy_js = []
     if PACKS_SRC.is_file():
         packs_text = read_text(PACKS_SRC)
         packs_name = "%s.%s.js" % (PACKS_PREFIX, sha8_text(packs_text))
-        packs_tag = (
-            '<script>window.__PACKS_URL="%s";(function(){'
-            'function g(){var s=document.createElement("script");s.src=window.__PACKS_URL;'
-            's.defer=true;document.body.appendChild(s)}'
-            'if("requestIdleCallback" in window){requestIdleCallback(g,{timeout:2000})}'
-            'else{setTimeout(g,1200)}})();</script>'
-        ) % packs_name
+        lazy_js.append(packs_name)
     else:
         print("[WARN] packs.js 缺失，内容包系统不会加载", file=sys.stderr)
+    lazy_css = ""
+    if release and (ROOT / "mg-polish.css").is_file() and (ROOT / "mg-polish.js").is_file():
+        lazy_js.append("mg-polish.js")
+        lazy_css = "mg-polish.css"
+    packs_tag = ""
+    if lazy_js:
+        css_bit = ('var l=d.createElement("link");l.rel="stylesheet";l.href="mg-polish.css";'
+                   'd.head.appendChild(l)') if lazy_css else ''
+        packs_tag = (
+            '<script>(function(){function f(){var d=document;%s.forEach(function(u){'
+            'var s=d.createElement("script");s.src=u;s.defer=1;d.body.appendChild(s)});%s}'
+            '(window.requestIdleCallback||function(g){setTimeout(g,1200)})(f)})();</script>'
+        ) % (json.dumps(lazy_js), css_bit)
 
     # 拆分屏（可选）：同样是 body 底部 + defer，DOMContentLoaded 前执行完，路由无需改
     screens_name = ""
@@ -768,23 +776,6 @@ def build(out, release, board, strict, split_screens=False,
         write_text(out / screens_name, screens)
     if app_name:
         write_text(out / app_name, js)
-    # V9.9：小游戏 polish 层。改成空闲期懒加载，不进首屏预算、不在 head 里留外链：
-    # --check 要求「head 无 <script src>」「无外链 stylesheet」「首屏总 gzip ≤180KB」，
-    # 原来的 <link>+<script> 直接塞 </head> 会同时踩中三条。
-    if release and (ROOT / "mg-polish.css").is_file() and (ROOT / "mg-polish.js").is_file():
-        inject = (
-            '<script>window.__MGP_URL="mg-polish.js";(function(){'
-            'function g(){'
-            'var l=document.createElement("link");l.rel="stylesheet";l.href="mg-polish.css";'
-            'document.head.appendChild(l);'
-            'var s=document.createElement("script");s.src=window.__MGP_URL;s.defer=true;'
-            'document.body.appendChild(s)'
-            '}'
-            'if("requestIdleCallback" in window){requestIdleCallback(g,{timeout:2000})}'
-            'else{setTimeout(g,1200)}})();</script>'
-        )
-        if "mg-polish" not in html:
-            html = html.replace("</body>", inject + "\n</body>", 1)
     write_text(out / "index.html", html)
 
     # V9 音频 wav：原样拷进 assets/audio/（17 个，名字与 audio.js 的 FILES 一致）
@@ -1062,7 +1053,7 @@ def run_check(out, board, budget_gz=INDEX_GZIP_BUDGET, budget_raw=INDEX_RAW_BUDG
     # 5b) V8 3D 主桌懒加载 chunk：index 只注入 URL；chunk 独立哈希；不阻塞首屏；首屏无 three
     m_3d = re.search(r'window\.%s\s*=\s*["\'](assets/board3d\.[0-9a-f]{8}\.js)["\']' % BOARD3D_URL_VAR, html)
     three_rel = m_3d.group(1) if m_3d else ""
-    m_packs = re.search(r'window\.__PACKS_URL\s*=\s*["\'](assets/packs\.[0-9a-f]{8}\.js)["\']', html)
+    m_packs = re.search(r'"(assets/packs\.[0-9a-f]{8}\.js)"', html)
     packs_rel = m_packs.group(1) if m_packs else ""
     three_path = out / three_rel if three_rel else None
     entry_ready = BOARD3D_ENTRY.is_file()

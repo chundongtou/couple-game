@@ -390,6 +390,8 @@
     '.bv-dice{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);z-index:9;',
     'perspective:calc(480px*var(--s));opacity:0;transition:opacity 180ms ease-out;pointer-events:none}',
     '.bv-dice.is-on{opacity:1}',
+    '.bv-dice.is-settle{animation:bv-settle .54s cubic-bezier(.16,1,.3,1)}',
+    '@keyframes bv-settle{0%{scale:1}35%{scale:1.1}to{scale:1}}',
     '.bv-dice-cube{position:relative;width:calc(72px*var(--s));height:calc(72px*var(--s));transform-style:preserve-3d;',
     'transform:rotateX(-18deg) rotateY(22deg)}',
     '.bv-face{position:absolute;inset:0;border-radius:calc(11px*var(--s));display:grid;',
@@ -1593,6 +1595,11 @@
       setCube(target[0] + wob, target[1]);
     }, 'inout');
     setCube(target[0], target[1]);
+    if (st.diceEl) {
+      st.diceEl.classList.remove('is-settle');
+      void st.diceEl.offsetWidth;
+      st.diceEl.classList.add('is-settle');
+    }
     sfx('diceLand');
     haptic('success');
     if (ev.extraRoll) floatAtCenter('再掷一次');
