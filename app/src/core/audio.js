@@ -26,7 +26,8 @@
     capture: "sfx-capture.wav", stack: "sfx-stack.wav", bear: "sfx-bear.wav",
     card: "sfx-card.wav", stamp: "sfx-stamp.wav", chime: "sfx-chime.wav",
     win: "sfx-win.wav", ambCalm: "amb-calm.wav", ambWin: "amb-win.wav",
-    musCalm: "mus-calm.wav"
+    rain: "amb-rain.wav", fire: "amb-fire.wav",
+    musCalm: "mus-calm.wav", warm: "mus-warm.wav"
   };
 
   /* 层字段：f 文件键 / g 增益dB / r 基准播放率 / d 延迟s / p 声像 / lp 低通(0=无)
@@ -68,19 +69,23 @@
   var SCENES = {
     calm:   { file: "ambCalm", level: 1.0, lp: 4200, rate: 1.0 },
     win:    { file: "ambWin", level: 0.92, lp: 7200, rate: 1.0 },
-    ending: { file: "ambWin", level: 0.78, lp: 1500, rate: 0.94 }
+    ending: { file: "ambWin", level: 0.78, lp: 1500, rate: 0.94 },
+    rain:   { file: "ambRain", level: 0.96, lp: 6800, rate: 1.0 },
+    fire:   { file: "ambFire", level: 0.90, lp: 3400, rate: 1.0 }
   };
   /* 音乐床：单条 13.52s 循环，win/ending 用同一素材做“变体”（更亮/降速低通），
      不额外增加素材体积。musicLevel 是床级增益，低于 ambience；music 总线 0.85
      仍保留给 win/ending/milestone 等旧 stinger，避免破坏既有响度。 */
   var MUSIC = {
-    file: "musCalm", fade: 2.8,
+    file: "musCalm", fade: 2.8, warm: ["rain", "fire"],
     scenes: {
       calm:   { level: 1.0,  lp: 5200, rate: 1.0 },
       win:    { level: 1.12, lp: 9200, rate: 1.0 },
       ending: { level: 0.86, lp: 1500, rate: 0.94 }
     }
   };
+  /* 暖色场景（雨/火）走 mus-warm；其余回落 mus-calm。键必须与 FILES 对齐。 */
+  function musicFile(n) { return MUSIC.warm.indexOf(n || amb.scene) >= 0 ? "warm" : MUSIC.file; }
 
   var ctx = null, chain = null, enabled = true, supported = !!(window.AudioContext || window.webkitAudioContext);
   var buffers = {}, failed = {}, loading = {}, loadWarned = false, preloaded = false;
@@ -519,9 +524,9 @@
     resume();
     if (mus.nodes) { applyMusicScene(); return; }
     if (mus.pending) return;
-    if (buffers[MUSIC.file]) { spawnMusic(buffers[MUSIC.file]); return; }
+    if (buffers[musicFile()]) { spawnMusic(buffers[musicFile()]); return; }
     mus.pending = true;
-    load(MUSIC.file).then(function (b) {
+    load(musicFile()).then(function (b) {
       mus.pending = false;
       if (!mus.wanted || mus.nodes || !enabled || document.hidden) return;
       spawnMusic(b);
@@ -558,7 +563,7 @@
     var sc = MUSIC.scenes[amb.scene] || MUSIC.scenes.calm;
     return {
       wanted: mus.wanted, playing: !!mus.nodes, pending: mus.pending,
-      scene: amb.scene, file: MUSIC.file, loop: true,
+      scene: amb.scene, file: musicFile(), loop: true,
       level: VOL.musicLevel * sc.level, rate: sc.rate, lp: sc.lp,
       synthesized: !!(mus.nodes && mus.nodes.synthesized),
       duration: mus.nodes && mus.nodes.buf ? mus.nodes.buf.duration : 0
@@ -734,15 +739,16 @@
     var OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     if (!OAC || !ctx) return Promise.reject(new Error("offline-unavailable"));
     var withMusic = opts.music !== false;
-    if (withMusic && !buffers[MUSIC.file]) return Promise.reject(new Error("music-not-loaded"));
     var dur = clamp(Number(opts.seconds) || 14, 1, 30);
     var sceneName = opts.scene && SCENES[opts.scene] ? opts.scene : "calm";
     var msc = MUSIC.scenes[sceneName] || MUSIC.scenes.calm;
+    var bedKey = musicFile(sceneName);
+    if (withMusic && !buffers[bedKey]) return Promise.reject(new Error("music-not-loaded"));
     var oc = new OAC(2, Math.ceil(dur * 48000), 48000);
     var ch = makeChain(oc, oc.destination);
     ch.duck.gain.value = 1;
     try { ch.duck.connect(ch.ambience); } catch (e) {}   /* makeChain 未接；ensure() 才接 */
-    var musicBuf = buffers[MUSIC.file];
+    var musicBuf = buffers[bedKey];
     if (withMusic) {
       var mg = oc.createGain();
       mg.gain.value = VOL.musicLevel * msc.level;

@@ -32,6 +32,11 @@
       App.Audio.setEnabled(s.sound !== false);
       if (App.BoardView && App.BoardView.setSound) App.BoardView.setSound(s.sound !== false);
       if (App.Safe && App.Safe.sync) App.Safe.sync();
+      /* 环境音只在主桌里铺；离开主桌淡出 */
+      try {
+        if (e.name === "table") App.Audio.startAmbience({ scene: s.amb || "calm" });
+        else App.Audio.stopAmbience();
+      } catch (err) {}
     });
     App.Bus.on("settings", function (s) {
       App.Audio.setEnabled(s.sound !== false);

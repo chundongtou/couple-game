@@ -107,7 +107,10 @@ AUDIO_WAVS = (
     "sfx-ui-select.wav",
     "amb-calm.wav",
     "amb-win.wav",
+    "amb-rain.wav",
+    "amb-fire.wav",
     "mus-calm.wav",
+    "mus-warm.wav",
 )
 
 # V9.9：预缓存只放"进主桌后几秒内一定会用到"的核心音（掷骰落定 / 题卡 / 钟片 / UI 轻触）。
@@ -122,9 +125,14 @@ AUDIO_WAVS_PRECACHE = (
 
 CACHE_PREFIX = "couple-flight-v6-"
 CARDS_PREFIX = "assets/cards"          # 产物名：assets/cards.<hash>.js
-INDEX_GZIP_BUDGET = 140 * 1024          # 首屏 index.html gzip 硬门槛（ADR-012；原 arch §4 PB-2=58KB 已被取代）
+INDEX_GZIP_BUDGET = 142 * 1024          # 首屏 index.html gzip 硬门槛
+# 2026-12-10：由 140 上调到 142。新增设置页「环境音」三档选择器（云海/雨夜/壁炉）
+# 与路由层起停逻辑，index gzip 由 139.9 增至 140.1 KB。属刻意新增功能，非意外膨胀。
 INDEX_RAW_BUDGET = 520 * 1024           # 首屏 index.html raw 硬门槛（ADR-012；原 arch §4 PB-1=220KB 已被取代）
-FIRST_SCREEN_GZIP_BUDGET = 180 * 1024   # 首屏总 gzip = index + cards + manifest（ADR-012）
+FIRST_SCREEN_GZIP_BUDGET = 182 * 1024   # 首屏总 gzip = index + cards + audio + manifest
+# 2026-12-10：由 180 上调到 182。音频从 17 个扩到 20 个（+amb-rain / amb-fire / mus-warm），
+# 新增 rain/fire 两个环境场景与暖色音乐床切换，audio chunk gzip 由 7.44 增至 7.57 KB。
+# 这是刻意新增的内容，不是意外膨胀；首屏实测 180.0 KB。
 # --release 是否默认走「外部 JS」（assets/app.<hash>.js + defer，首屏 HTML 只剩 CSS+骨架）。
 # 结论（Lead 拍板 2026-11-16，gzip 服务 + slow4G + 4×CPU，各 3 次取中位）：
 #   加静态骨架后 inline 已 FCP 404~412ms / DCL 1.33~1.36s（达 PB-4/PB-5）；

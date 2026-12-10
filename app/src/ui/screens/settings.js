@@ -12,6 +12,12 @@
     { id: "open", name: "不设限" }
   ];
   var CHIPS = ["束缚", "露出", "道具", "喝酒", "蒙眼", "角色"];
+  /* V9.2：环境音三选一。主桌里铺底，换档立即生效。 */
+  var AMB = [
+    { id: "calm", name: "云海" },
+    { id: "rain", name: "雨夜" },
+    { id: "fire", name: "壁炉" }
+  ];
   /* V8：3D 主桌三档。auto=能跑 WebGL2 就用（减少动画时静态 3D）；off=始终 V7；on=强制尝试，失败自动回 V7。
      默认 auto；只改「主桌画面」，规则/题卡/尺度/边界/存档一概不变。 */
   var BOARD3D = [
@@ -116,6 +122,10 @@
         var scaleChips = SCALES.map(function (sc) {
           return '<button class="chip' + (sc.id === scale ? " on" : "") + '" data-scale="' + sc.id + '" data-test="settings-scale-' + sc.id + '" type="button">' + sc.name + "</button>";
         }).join("");
+        var ambNow = s.amb || "calm";
+        var ambChips = AMB.map(function (m) {
+          return '<button class="chip' + (m.id === ambNow ? " on" : "") + '" data-amb="' + m.id + '" data-test="settings-amb-' + m.id + '" type="button">' + m.name + "</button>";
+        }).join("");
         var boundChips = CHIPS.concat(bounds.filter(function (b) { return CHIPS.indexOf(b) < 0; })).map(function (b, i) {
           var on = bounds.indexOf(b) >= 0;
           return '<button class="chip' + (on ? " on" : "") + '" data-bound="' + U.escape(b) + '" data-test="settings-bound-' + i + '" type="button">' + U.escape(b) + "</button>";
@@ -143,6 +153,10 @@
                 sw("sound", "声音", "关掉后所有提示都不响", s.sound !== false) +
                 sw("haptics", "震动", "轻按时给一点反馈", s.haptics !== false) +
                 sw("reduced", "减少动画", "关键反馈还在，动画更短", !!s.reduced) +
+              "</div>" +
+              '<div class="set-block set-sep">' +
+                '<div class="small">环境音 · <b class="gold">主桌里铺底</b></div>' +
+                '<div class="chips mt-8" data-test="settings-amb">' + ambChips + "</div>" +
               "</div>" +
             "</div>" +
             '<div class="set-group"><div class="glabel">今晚的桌面</div>' +
@@ -223,6 +237,19 @@
         App.Store.saveSettings({ scale: el.getAttribute("data-scale") });
         App.UI.haptic("select");
         paint();
+      });
+      /* V9.2：环境音三选一 —— 立即落盘；在主桌里就当场换 */
+      U.delegate(root, "[data-amb]", "click", function (e, el) {
+        var id = el.getAttribute("data-amb");
+        if (!id) return;
+        App.Store.saveSettings({ amb: id });
+        try {
+          App.Audio.setScene(id);
+          App.Audio.startAmbience({ scene: id });
+        } catch (err) {}
+        App.UI.haptic("select");
+        paint();
+        App.UI.toast("环境音换了", { dur: 1200 });
       });
       /* V7（impl-freeze §2.1）：今晚的桌面 —— 立即换、立即落盘，回门厅/开局都还是这个桌面 */
       U.delegate(root, "[data-theme-pick]", "click", function (e, el) {

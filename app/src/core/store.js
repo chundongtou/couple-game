@@ -14,11 +14,13 @@
   var SCALES = { gentle: 1, warm: 2, hot: 3, open: 4 };
   var COLORS = ["red", "yellow", "blue", "green"];
   var BOARD_VIEWS = ["svg", "3d"];
+  var AMBIENCES = ["calm", "rain", "fire"];
   var DEFAULT_SETTINGS = {
     v: VER,
     sound: true,
     haptics: true,
     reduced: false,
+    amb: "calm",
     names: { a: "他", b: "她" },
     blacklist: [],
     boardView: "svg"
@@ -77,6 +79,7 @@
     }
     if (merged.lastPlaneCount !== 2 && merged.lastPlaneCount !== 4) delete merged.lastPlaneCount;
     if (BOARD_VIEWS.indexOf(merged.boardView) < 0) merged.boardView = "svg";
+    if (AMBIENCES.indexOf(merged.amb) < 0) merged.amb = "calm";
     /* 公寓的 maxStar / gentleOnly 不作为本局尺度，也不自动开局。 */
     var oldCap = parseInt(raw && raw.maxStar, 10);
     if (!SCALES[merged.scale] && oldCap >= 1 && oldCap <= 4) {
