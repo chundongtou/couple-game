@@ -67,6 +67,9 @@ SW_TEMPLATE = ROOT / "sw.template.js"
 MANIFEST = ROOT / "manifest.webmanifest"
 ICONS = ROOT / "icons"
 BOARD_SRC = ROOT / "assets" / "board.js"
+PACKS_SRC = ROOT / "packs.js"          # 内容包运行时（cg-pack/1）
+PACKS_DIR = ROOT / "packs"             # 内容包目录（index.json + 各包 JSON）
+PACKS_PREFIX = "assets/packs"          # 产物名：assets/packs.<内容哈希>.js
 # V8：3D 主桌懒加载子包（独立 chunk；three 本地 vendor，构建时 tree-shake）
 BOARD3D_ENTRY = APP / "src" / "view" / "board3d" / "entry.js"
 BOARD3D_THREE = APP / "render" / "node_modules" / "three" / "build" / "three.module.min.js"
@@ -364,7 +367,7 @@ def prune_stale(out, board, keep=()):
             continue
         name = p.name
         drop = False
-        if re.match(r"^(?:cards|screens|app|board3d|audio)\.[0-9a-f]{8}\.js$", name) and name not in keep_names:
+        if re.match(r"^(?:cards|screens|app|board3d|audio|packs)\.[0-9a-f]{8}\.js$", name) and name not in keep_names:
             drop = True                                    # 旧哈希的题库 / 拆分屏 / 外部 app 包 / 3D chunk / 音频 chunk
         elif name == "cards.js" and not out_is_root and name not in keep_names:
             drop = True                                    # V5 旧口径（dev 产物里）
@@ -453,9 +456,13 @@ def build_3d_chunk(minify=True, entry=None):
               % BOARD3D_THREE.relative_to(ROOT), file=sys.stderr)
         return None
 
-    fd, tmp_name = tempfile.mkstemp(prefix="board3d-", suffix=".js")
-    os.close(fd)
-    tmp = pathlib.Path(tmp_name)
+    # 输出到仓库内 scratch，不用系统临时目录：
+    # Windows 上 %LOCALAPPDATA%\Temp 里创建 .js 会被 AV / 受控文件夹访问拦住，
+    # esbuild 报 "Failed to write to output file: ... Access is denied"。
+    scratch = ROOT / "dist" / ".tmp"
+    scratch.mkdir(parents=True, exist_ok=True)
+    tmpdir = tempfile.mkdtemp(prefix="board3d-", dir=str(scratch))
+    tmp = pathlib.Path(tmpdir) / "chunk.js"
     # bundle + IIFE + es2018 + utf8：three 走 entry 里的相对 import（本地 three.module.min.js）
     cmd = [str(exe), str(entry), "--bundle", "--format=iife",
            "--target=" + ESBUILD_TARGET, "--charset=utf8",
@@ -475,7 +482,7 @@ def build_3d_chunk(minify=True, entry=None):
         return None
     finally:
         try:
-            tmp.unlink()
+            shutil.rmtree(tmpdir, ignore_errors=True)
         except OSError:
             pass
     if not code:
@@ -704,6 +711,22 @@ def build(out, release, board, strict, split_screens=False,
     else:
         print("[WARN] 题库为空，首屏将走 FlightDraw 内置 FALLBACK_CARDS", file=sys.stderr)
 
+    # 内容包运行时（cg-pack/1）：不进首屏预算，空闲期懒加载（与 3D chunk 同策略）
+    packs_name = ""
+    packs_tag = ""
+    if PACKS_SRC.is_file():
+        packs_text = read_text(PACKS_SRC)
+        packs_name = "%s.%s.js" % (PACKS_PREFIX, sha8_text(packs_text))
+        packs_tag = (
+            '<script>window.__PACKS_URL="%s";(function(){'
+            'function g(){var s=document.createElement("script");s.src=window.__PACKS_URL;'
+            's.defer=true;document.body.appendChild(s)}'
+            'if("requestIdleCallback" in window){requestIdleCallback(g,{timeout:2000})}'
+            'else{setTimeout(g,1200)}})();</script>'
+        ) % packs_name
+    else:
+        print("[WARN] packs.js 缺失，内容包系统不会加载", file=sys.stderr)
+
     # 拆分屏（可选）：同样是 body 底部 + defer，DOMContentLoaded 前执行完，路由无需改
     screens_name = ""
     screens_tag = ""
@@ -719,15 +742,17 @@ def build(out, release, board, strict, split_screens=False,
         .replace("<!--APP_PRELOAD-->", cards_preload)
         .replace("<!--APP_SPLIT-->", audio_tag + screens_tag)   # V9：音频 defer 在最前（DOMContentLoaded 前执行）
         .replace("<!--APP_CARDS-->", cards_tag)
+        .replace("<!--APP_PACKS-->", packs_tag)
     )
     for token in ("<!--APP_CSS-->", "<!--APP_JS-->", "<!--APP_PRELOAD-->",
-                  "<!--APP_SPLIT-->", "<!--APP_CARDS-->"):
+                  "<!--APP_SPLIT-->", "<!--APP_CARDS-->", "<!--APP_PACKS-->"):
         if token in html:
             die("模板占位符 %s 未被替换" % token)
 
     out = pathlib.Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    keep = {cards_name, screens_name, app_name, three_d["name"] if three_d else "",
+    keep = {cards_name, screens_name, app_name, packs_name,
+            three_d["name"] if three_d else "",
             audio_chunk["name"] if audio_chunk else ""} - {""}
     removed = prune_stale(out, board, keep=keep)
 
@@ -737,17 +762,29 @@ def build(out, release, board, strict, split_screens=False,
         write_text(out / audio_chunk["name"], audio_chunk["text"])
     if cards_name:
         write_text(out / cards_name, data)
+    if packs_name:
+        write_text(out / packs_name, packs_text)
     if screens_name:
         write_text(out / screens_name, screens)
     if app_name:
         write_text(out / app_name, js)
-    # V9.9：小游戏 polish 层（V9.7 起手工挂在生产 index）。只在 --release 产物里注入，
-    # 这样 dev/CI 的首屏门禁口径不变，同时重建时不会再把它丢掉。
+    # V9.9：小游戏 polish 层。改成空闲期懒加载，不进首屏预算、不在 head 里留外链：
+    # --check 要求「head 无 <script src>」「无外链 stylesheet」「首屏总 gzip ≤180KB」，
+    # 原来的 <link>+<script> 直接塞 </head> 会同时踩中三条。
     if release and (ROOT / "mg-polish.css").is_file() and (ROOT / "mg-polish.js").is_file():
-        inject = ('<link rel="stylesheet" href="mg-polish.css">\n'
-                  '<script src="mg-polish.js" defer></script>\n</head>')
-        if "</head>" in html and "mg-polish.css" not in html:
-            html = html.replace("</head>", inject, 1)
+        inject = (
+            '<script>window.__MGP_URL="mg-polish.js";(function(){'
+            'function g(){'
+            'var l=document.createElement("link");l.rel="stylesheet";l.href="mg-polish.css";'
+            'document.head.appendChild(l);'
+            'var s=document.createElement("script");s.src=window.__MGP_URL;s.defer=true;'
+            'document.body.appendChild(s)'
+            '}'
+            'if("requestIdleCallback" in window){requestIdleCallback(g,{timeout:2000})}'
+            'else{setTimeout(g,1200)}})();</script>'
+        )
+        if "mg-polish" not in html:
+            html = html.replace("</body>", inject + "\n</body>", 1)
     write_text(out / "index.html", html)
 
     # V9 音频 wav：原样拷进 assets/audio/（17 个，名字与 audio.js 的 FILES 一致）
@@ -801,6 +838,19 @@ def build(out, release, board, strict, split_screens=False,
         else:
             shutil.copy2(src, dst)
             assets.append(name)
+
+    # 内容包目录（packs/index.json + 各包 JSON）：运行时由 packs.js 按相对路径 fetch
+    if PACKS_DIR.is_dir():
+        dst = out / "packs"
+        if not same_path(PACKS_DIR, dst):
+            dst.mkdir(parents=True, exist_ok=True)
+            n = 0
+            for f in sorted(PACKS_DIR.glob("*.json")):
+                shutil.copy2(f, dst / f.name)
+                n += 1
+            assets.append("packs/ (%d json)" % n)
+        else:
+            assets.append("packs/(in-place)")
     if board == "3d":
         dst = out / "assets" / "board.js"
         if same_path(BOARD_SRC, dst):
@@ -813,7 +863,9 @@ def build(out, release, board, strict, split_screens=False,
     # sw.js：CACHE 版本 = 落盘 index.html 的 sha256 前 8 位
     index_path = out / "index.html"
     build_hash = sha8_file(index_path)
-    precache = expected_precache(out, html, extra=[three_d["name"]] if three_d else [],
+    precache = expected_precache(out, html,
+                                 extra=([three_d["name"]] if three_d else []) +
+                                       ([packs_name] if packs_name else []),
                                  audio=AUDIO_WAVS_PRECACHE)
     write_text(out / "sw.js", render_sw(build_hash, precache))
 
@@ -996,17 +1048,22 @@ def run_check(out, board, budget_gz=INDEX_GZIP_BUDGET, budget_raw=INDEX_RAW_BUDG
     expect("assets 文件名哈希与内容一致", not bad_hash, ", ".join(bad_hash))
 
     # 5) V6 3D 棋盘 assets/board.js（511KB 可选件）：默认不随包、不引用
+    # 注意：--release 时 out == ROOT，仓库里本来就 track 着这个源文件，
+    # 那不是「产物」，不能因此判 RED；只在 out 是独立目录时检查存在性。
     board_refs = [r for r in local_refs if re.search(r"(?:^|/)assets/board\.js$", r)]
     if board == "3d":
         expect("--board=3d：assets/board.js 已随包", (out / "assets" / "board.js").is_file())
     else:
+        board_present_as_output = (not same_path(out, ROOT)) and (out / "assets" / "board.js").exists()
         expect("产物不含/不引用 assets/board.js（V6 511KB 棋盘）",
-               not board_refs and not (out / "assets" / "board.js").exists(),
-               ", ".join(board_refs) or "assets/board.js 存在")
+               not board_refs and not board_present_as_output,
+               ", ".join(board_refs) or "assets/board.js 作为产物存在")
 
     # 5b) V8 3D 主桌懒加载 chunk：index 只注入 URL；chunk 独立哈希；不阻塞首屏；首屏无 three
     m_3d = re.search(r'window\.%s\s*=\s*["\'](assets/board3d\.[0-9a-f]{8}\.js)["\']' % BOARD3D_URL_VAR, html)
     three_rel = m_3d.group(1) if m_3d else ""
+    m_packs = re.search(r'window\.__PACKS_URL\s*=\s*["\'](assets/packs\.[0-9a-f]{8}\.js)["\']', html)
+    packs_rel = m_packs.group(1) if m_packs else ""
     three_path = out / three_rel if three_rel else None
     entry_ready = BOARD3D_ENTRY.is_file()
     if with_3d and entry_ready:
@@ -1166,7 +1223,9 @@ def run_check(out, board, budget_gz=INDEX_GZIP_BUDGET, budget_raw=INDEX_RAW_BUDG
         if isinstance(precache, list):
             absent = [e for e in precache if e != "./" and not (out / rel_of(e)).is_file()]
             expect("sw PRECACHE 条目都在磁盘上", not absent, ", ".join(absent))
-            expected = expected_precache(out, html, extra=[three_rel] if three_rel else [],
+            expected = expected_precache(out, html,
+                                         extra=([three_rel] if three_rel else []) +
+                                               ([packs_rel] if packs_rel else []),
                                          audio=AUDIO_WAVS_PRECACHE)
             expect("sw PRECACHE 与产物清单一致",
                    sorted(precache) == sorted(expected) and len(set(precache)) == len(precache),
