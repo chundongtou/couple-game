@@ -267,7 +267,10 @@
       var arr = SCENE[ids[i]];
       if (arr) out.push(arr.join("\n"));
     }
-    return out.join("\n");
+    /* 锚定 html 上：apply() 同时给 html/body/rootEl 盖章，早期 apply(rootEl) 留下的
+       内层 data-theme 会命中同一条规则、后写覆盖先写（三套主题全变成最后一次设置的值）。
+       只认 html 层，内层残留就不再抢。 */
+    return out.join("\n").replace(/\[data-theme=/g, "html[data-theme=");
   }
 
   function buildCss() {
@@ -275,7 +278,7 @@
     out.push("/* v7 themes：只覆盖变量与背景层，base.css 本体不动 */");
     for (var i = 0; i < THEMES.length; i++) {
       var t = THEMES[i];
-      var sel = '[data-theme="' + t.id + '"]';
+      var sel = 'html[data-theme="' + t.id + '"]';
       out.push(sel + "{" + cssVars(palette(t)) + "}");
       out.push(sel + " #bg{background:" + t.bg + "}");
       out.push(sel + " .v6-nebula{background:" + t.nebula + "}");
