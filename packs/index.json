@@ -1,0 +1,13 @@
+{
+  "schema": "cg-pack-index/1",
+  "updated": "2026-12-10",
+  "packs": [
+    {
+      "name": "旅途 · 示例包",
+      "file": "example-trip.json",
+      "desc": "演示格式的最小包：真心话/轻触/火花各两张",
+      "cards": 5,
+      "mode": "merge"
+    }
+  ]
+}

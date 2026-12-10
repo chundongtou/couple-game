@@ -398,7 +398,9 @@
     var bPaste = h('button', 'cgp-b', '📋 粘贴 JSON');
     var bExp = h('button', 'cgp-b', '📤 导出当前卡池');
     var bNew = h('button', 'cgp-b', '✎ 新建/编辑');
+    var bGal = h('button', 'cgp-b', '🗂 包库');
     bar.appendChild(bFile); bar.appendChild(bPaste);
+    bar.appendChild(bGal);
     bar.appendChild(bExp); bar.appendChild(bNew);
 
     var stat = h('div', 'cgp-stat');
@@ -411,8 +413,13 @@
     editor.id = 'cgp-editor';
     editor.style.display = 'none';
 
+    var gallery = h('div');
+    gallery.id = 'cgp-gallery';
+    gallery.style.display = 'none';
+
     bd.appendChild(bar);
     bd.appendChild(stat);
+    bd.appendChild(gallery);
     bd.appendChild(editor);
     bd.appendChild(list);
 
@@ -429,7 +436,7 @@
     document.body.appendChild(mask);
 
     el.btn = btn; el.mask = mask; el.list = list;
-    el.stat = stat; el.editor = editor; el.msg = null;
+    el.stat = stat; el.editor = editor; el.gallery = gallery; el.msg = null;
 
     /* ---- 导入文件 ---- */
     var fi = document.createElement('input');
@@ -458,6 +465,11 @@
       toast('已导出当前卡池（' + countCards(pack) + ' 张）', false);
     });
 
+    /* ---- 包库 ---- */
+    bGal.addEventListener('click', function () {
+      showGallery();
+    });
+
     /* ---- 新建/编辑 ---- */
     bNew.addEventListener('click', function () {
       showEditor('new');
@@ -468,6 +480,73 @@
     var n = 0;
     Object.keys(pack.pools || {}).forEach(function (p) { n += pack.pools[p].length; });
     return n;
+  }
+
+  /* ---------------- 包库 ---------------- */
+
+  var INDEX_URL = 'packs/index.json';
+
+  function showGallery() {
+    if (!el.gallery) return;
+    el.editor.style.display = 'none';
+    el.gallery.style.display = 'block';
+    el.gallery.innerHTML = '';
+    el.gallery.appendChild(h('div', 'cgp-msg', '正在加载包库…'));
+
+    fetch(INDEX_URL, { cache: 'no-store' })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (idx) {
+        var items = (idx && idx.packs) || [];
+        el.gallery.innerHTML = '';
+        if (!items.length) {
+          el.gallery.appendChild(h('div', 'cgp-empty', '包库还是空的'));
+          return;
+        }
+        items.forEach(function (item) {
+          var row = h('div', 'cgp-item');
+          var line = h('div', 'cgp-row');
+          var nm = h('div', 'cgp-nm');
+          nm.appendChild(h('div', 't', item.name || item.file));
+          nm.appendChild(h('div', 's',
+            (item.desc || '') +
+            (item.cards != null ? ' · ' + item.cards + ' 张' : '') +
+            (item.mode ? ' · ' + item.mode : '')));
+
+          var btn = h('button', 'cgp-b pri', '导入');
+          btn.style.flex = 'none';
+          btn.addEventListener('click', function () {
+            btn.disabled = true;
+            btn.textContent = '…';
+            fetch('packs/' + item.file, { cache: 'no-store' })
+              .then(function (r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.text();
+              })
+              .then(function (txt) {
+                var pack = importFromText(txt);
+                el.gallery.style.display = 'none';
+                toast('已导入《' + pack.name + '》· ' + countCards(pack) + ' 张', false);
+              })
+              .catch(function (e) {
+                btn.disabled = false;
+                btn.textContent = '导入';
+                toast('导入失败：' + e.message, true);
+              });
+          });
+
+          line.appendChild(nm);
+          line.appendChild(btn);
+          row.appendChild(line);
+          el.gallery.appendChild(row);
+        });
+      })
+      .catch(function (e) {
+        el.gallery.innerHTML = '';
+        el.gallery.appendChild(h('div', 'cgp-empty', '包库加载失败：' + e.message));
+      });
   }
 
   function toast(text, isErr) {

@@ -9,6 +9,7 @@
   "./mg-polish.js",
   "./assets/audio.36e25195.js",
   "./assets/cards.6e682ef2.js",
+  "./packs.js",
   "./assets/board3d.6c7ff8ff.js",
   "./assets/audio/sfx-dice-land.wav",
   "./assets/audio/sfx-card.wav",
@@ -33,7 +34,7 @@
  * 发版：CACHE 版本 = "couple-flight-v6-" + 构建时 index.html 的 sha256 前 8 位，
  *       内容一变版本自动变，老用户下次打开即拿到新 SW。**禁止手改 sw.js。**
  */
-var CACHE = 'couple-flight-v6-0c8d050e';
+var CACHE = 'couple-flight-v6-ddefc5de';
 var BUILD = '0c8d050e';
 
 /* 预缓存清单：相对路径，根目录 = 构建产物目录（GitHub Pages 子路径同样可用）。
@@ -48,6 +49,7 @@ var PRECACHE = [
   "./mg-polish.js",
   "./assets/audio.36e25195.js",
   "./assets/cards.6e682ef2.js",
+  "./packs.js",
   "./assets/board3d.6c7ff8ff.js",
   "./assets/audio/sfx-dice-land.wav",
   "./assets/audio/sfx-card.wav",
