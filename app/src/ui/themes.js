@@ -228,7 +228,48 @@
     ".v7-theme-card .v7-tv{height:30px}.v7-theme-card b{font-size:11.5px}}"
   ].join("");
 
-  /* ---------- 主题样式（data-theme 覆盖变量，不重写 base.css） ---------- */
+  /* ---------- 场景层：主题不只是换色，是换空间结构 ----------
+     base.css 只给一套「默认骨架」；这里按 data-theme 改写圆角、边框、阴影、切口、层次，
+     让三套主题在**同一份 DOM** 上呈现出不同的空间质感（不新增节点、不加网络请求）。 */
+  var SCENE = {
+    cloud: [
+      "/* 云海机舱：柔玻璃、大圆角、漂浮阴影 */",
+      '[data-theme="cloud"] .sheet{border-radius:26px 26px 0 0;box-shadow:0 -24px 70px rgba(3,10,18,.55)}',
+      '[data-theme="cloud"] .btn{border-radius:14px}',
+      '[data-theme="cloud"] .set-card,[data-theme="cloud"] .mode-card,[data-theme="cloud"] .scale-card,',
+      '[data-theme="cloud"] .night-item,[data-theme="cloud"] .v7-theme-card{border-radius:18px}',
+      '[data-theme="cloud"] .glass{border-radius:20px}'
+    ],
+    star: [
+      "/* 星轨夜航：锐利、细线、辉光边缘 */",
+      '[data-theme="star"] .sheet{border-radius:4px 4px 0 0;border-top:1px solid rgba(185,164,240,.42);',
+      "box-shadow:0 -24px 70px rgba(4,3,10,.72)}",
+      '[data-theme="star"] .btn{border-radius:4px;letter-spacing:.14em;box-shadow:0 0 0 1px rgba(185,164,240,.16)}',
+      '[data-theme="star"] .set-card,[data-theme="star"] .mode-card,[data-theme="star"] .scale-card,',
+      '[data-theme="star"] .night-item,[data-theme="star"] .v7-theme-card{border-radius:4px}',
+      '[data-theme="star"] .title-xl,[data-theme="star"] .title-lg{text-shadow:0 0 26px rgba(142,123,216,.42)}'
+    ],
+    paper: [
+      "/* 纸雕童话：切纸边、硬投影、轻微错位 */",
+      '[data-theme="paper"] .sheet{border-radius:2px 2px 0 0;border-top:3px solid rgba(227,199,154,.55)}',
+      '[data-theme="paper"] .btn{border-radius:3px;box-shadow:2px 2px 0 rgba(0,0,0,.42)}',
+      '[data-theme="paper"] .set-card,[data-theme="paper"] .mode-card,[data-theme="paper"] .scale-card,',
+      '[data-theme="paper"] .night-item,[data-theme="paper"] .v7-theme-card{border-radius:3px;',
+      "box-shadow:3px 3px 0 rgba(0,0,0,.34)}",
+      '[data-theme="paper"] .v7-theme-card:nth-child(2){transform:rotate(-.5deg)}',
+      '[data-theme="paper"] .v7-theme-card:nth-child(3){transform:rotate(.6deg)}'
+    ]
+  };
+
+  function sceneCss() {
+    var out = [];
+    for (var i = 0; i < ids.length; i++) {
+      var arr = SCENE[ids[i]];
+      if (arr) out.push(arr.join("\n"));
+    }
+    return out.join("\n");
+  }
+
   function buildCss() {
     var out = [];
     out.push("/* v7 themes：只覆盖变量与背景层，base.css 本体不动 */");
@@ -248,6 +289,7 @@
       out.push(sel + " .v6-orbit{opacity:" + (t.id === "paper" ? "0.28" : t.id === "cloud" ? "0.34" : "0.5") + "}");
     }
     out.push("html[data-theme] body{background-color:var(--bg0)}");
+    out.push(sceneCss());
     out.push(COMPONENT_CSS);
     return out.join("\n");
   }
